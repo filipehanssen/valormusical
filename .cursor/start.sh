@@ -20,7 +20,9 @@ if [ ! -f "$SOCK_INI" ]; then
         | sudo tee "$SOCK_INI" >/dev/null
 fi
 
-# Runtime socket/pid dir lives on tmpfs and is recreated every boot.
+# Runtime socket/pid dir. A base snapshot can leave a stale socket/pid file with
+# no live process behind it, which blocks a clean restart — clear them if MariaDB
+# is not actually answering.
 sudo mkdir -p /run/mysqld
 sudo chown -R mysql:mysql /run/mysqld
 
@@ -31,8 +33,11 @@ if [ ! -d /var/lib/mysql/mysql ]; then
 fi
 
 # Start mariadbd if it is not already running.
-if ! sudo mariadb-admin --socket="$SOCK" ping >/dev/null 2>&1; then
-    echo "start: launching mariadbd"
+if sudo mariadb-admin --socket="$SOCK" ping >/dev/null 2>&1; then
+    echo "start: MariaDB already running"
+else
+    echo "start: clearing stale socket/pid and launching mariadbd"
+    sudo rm -f /run/mysqld/mysqld.sock /run/mysqld/mysqld.pid
     sudo -b mariadbd-safe --datadir=/var/lib/mysql >/tmp/mariadb.boot.log 2>&1
 fi
 
@@ -59,13 +64,15 @@ FLUSH PRIVILEGES;
 SQL
 echo "start: MariaDB ready, database '${DB_NAME}' provisioned"
 
-# Serve the site with PHP's built-in server (background, idempotent).
-# Probe the actual port (the app may answer 500 until missing source files land,
-# so "answers any HTTP status" — not "2xx" — means it is already serving).
+# Serve the site with PHP's built-in server. Run it in the FOREGROUND so this
+# command "stays attached" (the shape the boot `start` hook expects for a dev
+# server) — keeping the process/session alive so the background MariaDB above
+# is not reaped. Probe the actual port first (the app answers 500 until the
+# missing source files land, so "answers any HTTP status" means already serving).
 http_code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/ 2>/dev/null || true)"
 if [ -n "$http_code" ] && [ "$http_code" != "000" ]; then
-    echo "start: php dev server already serving on :8000 (HTTP ${http_code})"
-else
-    nohup php -S 0.0.0.0:8000 index.php >/tmp/php-server.log 2>&1 &
-    echo "start: php dev server launched on :8000 (logs: /tmp/php-server.log)"
+    echo "start: php dev server already serving on :8000 (HTTP ${http_code}); nothing to do"
+    exit 0
 fi
+echo "start: serving site on :8000 (foreground)"
+exec php -S 0.0.0.0:8000 index.php
