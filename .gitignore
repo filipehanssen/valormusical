@@ -1,0 +1,7 @@
+app/config.php
+storage/sessions/*
+!storage/sessions/index.html
+storage/cache/*
+uploads/*
+!uploads/.gitkeep
+.DS_Store
