@@ -1,6 +1,8 @@
 # Valor Musical
 
-**Valor Musical** is the website of a Portuguese music talk show and digital publication, live at [valormusical.pt](https://valormusical.pt). The site was built with **Grok Builder** and is authored by **Filipe Hanssen**, a musician and music teacher who builds Maestro, an interactive AI music mentor.
+**Valor Musical** is a Portuguese music talk show and digital publication. It covers interviews, music news and artists in the real music market, with episodes published on YouTube and articles published on [valormusical.pt](https://valormusical.pt).
+
+This repository holds the show's website, live at [valormusical.pt](https://valormusical.pt). The site was built with **Grok Builder** and is authored by **Filipe Hanssen**, a musician and music teacher who builds Maestro, an interactive AI music mentor.
 
 ## Objective
 
